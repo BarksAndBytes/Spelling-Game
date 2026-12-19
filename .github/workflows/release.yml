@@ -68,7 +68,8 @@ jobs:
           rm -f "$ANDROID_KEYSTORE_PATH"
           apk="$RUNNER_TEMP/spelling-game-${APP_VERSION_NAME}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$apk" | head -3
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$apksigner" verify --print-certs "$apk" | head -3
           echo "APK=$apk" >> "$GITHUB_ENV"
 
       - name: Publish GitHub Release
