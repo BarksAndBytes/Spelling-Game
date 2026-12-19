@@ -1,4 +1,4 @@
-package com.barksandbytes.spelling.poc
+package com.barksandbytes.spelling.camera
 
 import androidx.camera.core.ImageProxy
 import com.barksandbytes.spelling.tiles.ArgbImage
