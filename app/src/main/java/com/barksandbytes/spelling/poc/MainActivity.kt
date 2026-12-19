@@ -90,7 +90,10 @@ class MainActivity : ComponentActivity() {
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
-            val mirror = useFrontCamera
+            // Read the frame as the sensor sees it, not mirrored like the selfie preview.
+            // The phone faces the child from behind the rack, so the raw frame matches
+            // Scott's photo: tiles in spelling order left to right, letters back-to-front.
+            val mirror = false
             analysis.setAnalyzer(analysisExecutor) { frame ->
                 frame.use {
                     val r = recognizer ?: return@setAnalyzer

@@ -41,7 +41,9 @@ CI builds the debug APK on every push; download it from the run's artifacts.
 
 ## Using the PoC app
 
-Stand the phone so the camera sees the rack in landscape. The word appears under the preview,
+Stand the phone behind the rack, facing the child, so the camera sees the rack in landscape.
+Frames are read as the sensor sees them (not mirrored like the selfie preview), which puts the
+tiles in spelling order from left to right with back-to-front letters, as in the test photo. The word appears under the preview,
 followed by "…" until it has read the same thing three frames in a row.
-"Switch camera" swaps front and back cameras. "Read: right to left" is for when the camera
-looks at the rack from behind, so the word reads the other way.
+"Switch camera" swaps front and back cameras. "Read: right to left" reverses the order, in case a
+camera reads the word backwards.
