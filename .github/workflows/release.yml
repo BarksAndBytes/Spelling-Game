@@ -83,9 +83,9 @@ jobs:
             exit 1
           fi
 
-      - name: Test recognizer
+      - name: Test recognizer and game rules
         if: steps.version.outputs.skip != 'true'
-        run: ./gradlew :recognizer:test
+        run: ./gradlew :recognizer:test :core:test
 
       - name: Build signed release APK
         if: steps.version.outputs.skip != 'true'

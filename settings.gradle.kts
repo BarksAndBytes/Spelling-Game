@@ -17,6 +17,8 @@ rootProject.name = "SpellingGame"
 
 // Pure Kotlin recognition core: builds and tests on any JVM, no Android SDK needed.
 include(":recognizer")
+// Game rules, word sets, saved data and backups: also plain Kotlin, tested without Android.
+include(":core")
 // Desktop tool that renders the letter templates bundled with the recognizer.
 include(":template-gen")
 

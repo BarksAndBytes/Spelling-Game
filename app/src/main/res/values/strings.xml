@@ -1,9 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tile Reader PoC</string>
-    <string name="switch_camera">Switch camera</string>
-    <string name="order_left_to_right">Read: left to right</string>
-    <string name="order_right_to_left">Read: right to left</string>
-    <string name="no_tiles">Point the camera at the tile rack</string>
-    <string name="need_camera">Camera permission is needed to read the tiles.</string>
+    <string name="app_name">Spelling Tiles</string>
 </resources>
