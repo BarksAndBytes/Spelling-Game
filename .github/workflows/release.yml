@@ -1,6 +1,7 @@
 # Builds a signed release APK and publishes it as a GitHub Release.
 #
-# Start it by pushing a tag such as v0.1.0, or from Actions → Release → Run workflow.
+# Start it by pushing a tag such as v0.1.0, by publishing a release with a new v* tag
+# on GitHub (which creates the tag), or from Actions → Release → Run workflow.
 # The signing key comes from the ANDROID_* secrets, which the BarksAndBytes/signing
 # repository's "Android signing key" workflow sets up.
 #
@@ -22,11 +23,11 @@ permissions:
   contents: write
 
 concurrency:
-  group: release
+  group: release-${{ inputs.version || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -75,9 +76,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v${VERSION#v}"
-          gh release create "$tag" "$APK" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "Spelling Game $tag" \
-            --generate-notes \
-            --prerelease
+          # If the release was already made on GitHub (which also makes the tag), just add the APK.
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$tag" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "$APK" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Spelling Game $tag" \
+              --generate-notes \
+              --prerelease
+          fi
