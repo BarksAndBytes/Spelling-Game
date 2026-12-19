@@ -49,8 +49,8 @@ jobs:
             exit 1
           fi
 
-      - name: Test recognizer
-        run: ./gradlew :recognizer:test
+      - name: Test recognizer and game rules
+        run: ./gradlew :recognizer:test :core:test
 
       - name: Build signed release APK
         env:
