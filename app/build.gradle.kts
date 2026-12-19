@@ -13,7 +13,7 @@ android {
         targetSdk = 35
         // CI passes these for release builds; local builds keep the defaults.
         versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = System.getenv("APP_VERSION_NAME") ?: "0.1-poc"
+        versionName = System.getenv("APP_VERSION_NAME") ?: rootProject.file("VERSION").readText().trim()
     }
 
     // Release signing comes from CI secrets (see .github/workflows/release.yml).
