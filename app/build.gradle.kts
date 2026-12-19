@@ -11,13 +11,29 @@ android {
         applicationId = "com.barksandbytes.spelling.poc"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1-poc"
+        // CI passes these for release builds; local builds keep the defaults.
+        versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("APP_VERSION_NAME") ?: "0.1-poc"
+    }
+
+    // Release signing comes from CI secrets (see .github/workflows/release.yml).
+    // Without them, release builds come out unsigned.
+    val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

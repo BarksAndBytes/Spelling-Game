@@ -47,3 +47,12 @@ tiles in spelling order from left to right with back-to-front letters, as in the
 followed by "…" until it has read the same thing three frames in a row.
 "Switch camera" swaps front and back cameras. "Read: right to left" reverses the order, in case a
 camera reads the word backwards.
+
+## Signed releases
+
+Release APKs are signed in CI with a key that never leaves GitHub's encrypted secrets:
+
+1. In the private `signing` repository, run **Android signing key** (mode `generate`) once.
+   It creates the key and sets this repository's `ANDROID_*` secrets.
+2. Here, push a tag like `v0.1.0`, or run **Release** from the Actions tab with a version.
+   CI tests, builds a signed APK and attaches it to a GitHub Release.
