@@ -1,7 +1,11 @@
 # Builds a signed release APK and publishes it as a GitHub Release.
 #
-# Start it by pushing a tag such as v0.1.0, by publishing a release with a new v* tag
-# on GitHub (which creates the tag), or from Actions → Release → Run workflow.
+# Normal way: change the version in the VERSION file and merge that to main. This
+# workflow then makes the tag (v + VERSION) and the GitHub Release itself. A merge to
+# main that doesn't change VERSION, or names a version already released, does nothing.
+#
+# Also works by pushing a v* tag, publishing a release with a new v* tag on GitHub,
+# or from Actions → Release → Run workflow.
 # The signing key comes from the ANDROID_* secrets, which the BarksAndBytes/signing
 # repository's "Android signing key" workflow sets up.
 #
@@ -12,6 +16,8 @@ name: Release
 
 on:
   push:
+    branches: [main]
+    paths: [VERSION]
     tags: ["v*"]
   workflow_dispatch:
     inputs:
@@ -23,24 +29,52 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ inputs.version || github.ref_name }}
+  group: release
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      VERSION: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Decide version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_VERSION" ]; then
+            v="$INPUT_VERSION"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            v="$GITHUB_REF_NAME"
+          else
+            v="$(tr -d ' \r\n' < VERSION)"
+          fi
+          v="${v#v}"
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version '$v' should look like 1.2.3"
+            exit 1
+          fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          # On a merge to main, skip versions that already have a release with an APK.
+          if [ "$GITHUB_REF_TYPE" = "branch" ] && [ -z "$INPUT_VERSION" ] &&
+             gh release view "v$v" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '\.apk$'; then
+            echo "v$v is already released; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-java@v4
+        if: steps.version.outputs.skip != 'true'
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.version.outputs.skip != 'true'
 
       - name: Check signing secrets
+        if: steps.version.outputs.skip != 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
@@ -50,9 +84,11 @@ jobs:
           fi
 
       - name: Test recognizer and game rules
+        if: steps.version.outputs.skip != 'true'
         run: ./gradlew :recognizer:test :core:test
 
       - name: Build signed release APK
+        if: steps.version.outputs.skip != 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -62,7 +98,7 @@ jobs:
           set -euo pipefail
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.p12"
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
-          export APP_VERSION_NAME="${VERSION#v}"
+          export APP_VERSION_NAME="$VERSION"
           export APP_VERSION_CODE="$GITHUB_RUN_NUMBER"
           ./gradlew :app:assembleRelease
           rm -f "$ANDROID_KEYSTORE_PATH"
@@ -73,10 +109,11 @@ jobs:
           echo "APK=$apk" >> "$GITHUB_ENV"
 
       - name: Publish GitHub Release
+        if: steps.version.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v${VERSION#v}"
+          tag="v$VERSION"
           # If the release was already made on GitHub (which also makes the tag), just add the APK.
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$tag" "$APK" --repo "$GITHUB_REPOSITORY" --clobber

@@ -68,9 +68,10 @@ per tile. If words come out backwards, turn on "Read tiles right to left" there.
 
 ## Signed releases
 
-Release APKs are signed in CI with a key that never leaves GitHub's encrypted secrets:
+Release APKs are signed in CI with a key that never leaves GitHub's encrypted secrets
+(set up once from the private `signing` repository's **Android signing key** workflow).
 
-1. In the private `signing` repository, run **Android signing key** (mode `generate`) once.
-   It creates the key and sets this repository's `ANDROID_*` secrets.
-2. Here, push a tag like `v0.1.0`, or run **Release** from the Actions tab with a version.
-   CI tests, builds a signed APK and attaches it to a GitHub Release.
+To release, change the number in [`VERSION`](VERSION) (for example `0.2.0` → `0.2.1`) and
+merge that to `main`. The **Release** workflow then tests, builds a signed APK, creates the
+`v0.2.1` tag and publishes a GitHub Release with the APK attached. Merges that don't change
+`VERSION` don't release anything.
