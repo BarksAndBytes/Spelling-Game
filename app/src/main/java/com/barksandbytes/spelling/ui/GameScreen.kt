@@ -210,7 +210,7 @@ fun GameScreen(store: AppStore, data: AppData, screen: Screen.Game, go: (Screen)
     tick.let { } // read so the screen redraws when the session changes
 
     Row(Modifier.fillMaxSize().background(kidColor(kid.colorIndex).copy(alpha = 0.10f))) {
-        // Left: the camera, with what it can see.
+        // Left: the letters the camera reads from the rack (the camera picture itself is hidden).
         Column(Modifier.weight(1f).fillMaxHeight().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = { exit() }) { Text("✕", fontSize = 24.sp) }
@@ -220,23 +220,27 @@ fun GameScreen(store: AppStore, data: AppData, screen: Screen.Game, go: (Screen)
                 if (!session.finished) Text("${session.index + 1} of ${session.words.size}", fontSize = 20.sp)
             }
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.fillMaxWidth().weight(1f).background(Color.White.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
                 if (camera.granted && !session.finished) {
                     RackCamera(
                         front = settings.frontCamera,
                         rightToLeft = settings.readRightToLeft,
-                        modifier = Modifier.fillMaxSize(),
+                        showPreview = false,
                         onReading = ::onReading,
                     )
+                    // Empty slots between tiles show as blank tiles, like in Fill in the blank.
                     val w = seen?.word.orEmpty()
-                    Text(
-                        if (w.isEmpty()) "I can't see any tiles yet" else "I see: $w",
-                        color = Color.White, fontSize = 22.sp,
-                        modifier = Modifier.background(Color(0x88000000)).padding(8.dp),
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (w.isEmpty()) {
+                            Text("I can't see any tiles yet", fontSize = 24.sp, textAlign = TextAlign.Center)
+                        } else {
+                            Text("I see", fontSize = 22.sp)
+                            TileRow(w, size = seenTileSize(w.length))
+                        }
+                    }
                 } else if (!camera.granted) {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("The camera is needed to see your tiles.", color = Color.White, fontSize = 20.sp)
+                        Text("The camera is needed to see your tiles.", fontSize = 20.sp)
                         Button(onClick = { camera.ask {} }) { Text("Allow camera") }
                     }
                 }
@@ -338,6 +342,13 @@ private fun ClueView(session: GameSession, flashShowing: Boolean, onReplay: () -
 }
 
 private fun tileSizeFor(letters: Int): Dp = if (letters <= 6) 64.dp else 52.dp
+
+/** Tiles for what the camera reads, sized so a full rack fits the left-hand panel. */
+private fun seenTileSize(slots: Int): Dp = when {
+    slots <= 5 -> 56.dp
+    slots <= 7 -> 44.dp
+    else -> 36.dp
+}
 
 @Composable
 private fun FeedbackView(feedback: Feedback, word: String) {

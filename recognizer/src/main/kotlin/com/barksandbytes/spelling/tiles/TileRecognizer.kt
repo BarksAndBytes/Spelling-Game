@@ -50,7 +50,35 @@ class TileRecognizer(
             )
         }.sortedBy { it.box.centerX }
 
-        return RackReading(if (config.flipOrder) result.reversed() else result, mirrored)
+        val slots = withGaps(result)
+        return if (config.flipOrder) {
+            RackReading(result.reversed(), mirrored, slots.reversed())
+        } else {
+            RackReading(result, mirrored, slots)
+        }
+    }
+
+    /**
+     * Puts a null between two tiles for each empty rack slot between them. The slot pitch is
+     * the closest spacing between neighbouring tiles; with no neighbours to measure, it comes
+     * from the tile width and the rack's spacing.
+     */
+    private fun withGaps(tiles: List<RecognizedTile>): List<RecognizedTile?> {
+        if (tiles.size < 2) return tiles
+        val widths = tiles.map { it.box.width }.sorted()
+        val tileWidth = widths[widths.size / 2].toFloat()
+        val steps = tiles.zipWithNext { a, b -> b.box.centerX - a.box.centerX }
+        val closest = steps.filter { it >= tileWidth * 0.8f }.minOrNull()
+        val pitch = if (closest != null && closest < tileWidth * config.slotPitch * 1.6f) closest else tileWidth * config.slotPitch
+        val out = ArrayList<RecognizedTile?>()
+        tiles.forEachIndexed { i, tile ->
+            if (i > 0) {
+                val empty = Math.round(steps[i - 1] / pitch) - 1
+                repeat(empty.coerceIn(0, MAX_GAP)) { out.add(null) }
+            }
+            out.add(tile)
+        }
+        return out
     }
 
     /** The image after shrinking, as separate channels. */
@@ -86,6 +114,8 @@ class TileRecognizer(
         val area get() = pixels.size
         val w get() = maxX - minX + 1
         val h get() = maxY - minY + 1
+
+        fun contains(o: Blob) = o.minX >= minX && o.maxX <= maxX && o.minY >= minY && o.maxY <= maxY
     }
 
     private class TileRead(
@@ -142,6 +172,11 @@ class TileRecognizer(
             val fill = b.area.toDouble() / (b.w * b.h)
             b.area >= minArea && aspect in 0.5..2.0 && fill >= 0.35
         }
+            .let { all ->
+                // Green showing through a letter's loop (in B, D, O...) is a blob of its own;
+                // drop blobs that sit inside another blob's box so they can't pass as tiles.
+                all.filter { b -> all.none { o -> o !== b && o.contains(b) } }
+            }
         if (candidates.isEmpty()) return emptyList()
         // Tiles are all the same size; drop odd-sized green things (a shirt, a toy...).
         val median = candidates.map { it.area }.sorted()[candidates.size / 2]
@@ -241,6 +276,9 @@ class TileRecognizer(
         return best
     }
 }
+
+/** More empty slots than this in a row means the tiles aren't really in one rack. */
+private const val MAX_GAP = 6
 
 /** Minimal growable int list, to avoid boxing in the pixel loops. */
 class IntArrayList {

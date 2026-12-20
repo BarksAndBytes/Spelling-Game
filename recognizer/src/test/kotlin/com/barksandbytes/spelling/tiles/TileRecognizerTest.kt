@@ -87,6 +87,7 @@ class TileRecognizerTest {
         // A logical font, so the test does not reuse the exact template fonts.
         val font = Font(Font.SANS_SERIF, Font.BOLD, 62)
         word.forEachIndexed { i, ch ->
+            if (ch == RackReading.GAP) return@forEachIndexed // empty slot
             val cx = gap + i * (tile + gap) + tile / 2.0
             val cy = gap + tile / 2.0
             val saved = g.transform
@@ -122,6 +123,22 @@ class TileRecognizerTest {
             if (word.length > 2) assertEquals(mirror, reading.mirrored, "Mirror detection for $word")
         }
         assertTrue(misses.isEmpty(), misses.joinToString("\n"))
+    }
+
+    @Test
+    fun `empty slots between tiles read as gaps`() {
+        for ((k, word) in listOf("B_RD", "CA__T", "S_O_A_E", "A_______B").withIndex()) {
+            val reading = timed("synthetic gaps $word", synthRack(word, mirroredGlyphs = true, seed = 40 + k))
+            val expected = if (word == "A_______B") "A______B" else word // at most 6 empty slots in a row
+            assertEquals(expected, reading.word)
+            assertEquals(word.replace("_", ""), reading.letters)
+        }
+    }
+
+    @Test
+    fun `gaps follow the reading order`() {
+        val r = TileRecognizer(config = RecognizerConfig(flipOrder = true))
+        assertEquals("DR_B", r.recognize(synthRack("B_RD", mirroredGlyphs = false, seed = 7).toArgb()).word)
     }
 
     @Test
