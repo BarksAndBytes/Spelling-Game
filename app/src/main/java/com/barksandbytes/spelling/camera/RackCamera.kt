@@ -9,6 +9,7 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -26,7 +27,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Camera preview plus a reading of the tile rack for every analysed frame, all on the phone.
+ * Reads the tile rack from every analysed camera frame, all on the phone, and optionally
+ * shows the camera picture. With [showPreview] off, nothing is drawn and only the readings
+ * come back, so kids see the letters rather than themselves.
  * Frames are read as the sensor sees them (not mirrored like the selfie preview): the phone
  * stands behind the rack facing the kid, so that puts the tiles in spelling order.
  */
@@ -35,6 +38,7 @@ fun RackCamera(
     front: Boolean,
     rightToLeft: Boolean,
     modifier: Modifier = Modifier,
+    showPreview: Boolean = true,
     onReading: (RackReading) -> Unit,
 ) {
     val context = LocalContext.current
@@ -42,7 +46,7 @@ fun RackCamera(
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
     val latest by rememberUpdatedState(onReading)
 
-    DisposableEffect(front, rightToLeft, owner) {
+    DisposableEffect(front, rightToLeft, showPreview, owner) {
         val analysisExecutor = Executors.newSingleThreadExecutor()
         val main = ContextCompat.getMainExecutor(context)
         val disposed = AtomicBoolean(false)
@@ -53,7 +57,11 @@ fun RackCamera(
         future.addListener({
             if (disposed.get()) return@addListener
             val provider = future.get()
-            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+            val preview = if (showPreview) {
+                Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+            } else {
+                null
+            }
             val analysis = ImageAnalysis.Builder()
                 .setResolutionSelector(
                     ResolutionSelector.Builder()
@@ -79,7 +87,8 @@ fun RackCamera(
             }
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(owner, selector, preview, analysis)
+                val useCases = listOfNotNull(preview, analysis).toTypedArray()
+                provider.bindToLifecycle(owner, selector, *useCases)
             } catch (e: Exception) {
                 Log.e("RackCamera", "Camera failed", e)
             }
@@ -98,5 +107,9 @@ fun RackCamera(
         }
     }
 
-    AndroidView(factory = { previewView }, modifier = modifier)
+    if (showPreview) {
+        AndroidView(factory = { previewView }, modifier = modifier)
+    } else {
+        Box(modifier)
+    }
 }

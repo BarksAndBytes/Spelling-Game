@@ -41,8 +41,23 @@ data class RackReading(
     val tiles: List<RecognizedTile>,
     /** True when the letters were printed back-to-front in the image, as with a mirrored selfie. */
     val mirrored: Boolean,
+    /**
+     * The rack slots from the first tile to the last, in the same order as [tiles], with null
+     * for an empty slot between two tiles. Empty slots before the first tile or after the last
+     * aren't included.
+     */
+    val slots: List<RecognizedTile?> = tiles,
 ) {
-    val word: String get() = tiles.joinToString("") { it.letter.toString() }
+    /** The letters read, with [GAP] for each empty slot between tiles, e.g. "B_RD". */
+    val word: String get() = slots.joinToString("") { (it?.letter ?: GAP).toString() }
+
+    /** Just the letters, ignoring empty slots. */
+    val letters: String get() = tiles.joinToString("") { it.letter.toString() }
+
+    companion object {
+        /** Stands for an empty slot in [word], like the blanks in Fill in the blank. */
+        const val GAP = '_'
+    }
 }
 
 /** Tunable thresholds. The defaults were set from Scott's photo of the lime tiles in the blue rack. */
@@ -59,6 +74,8 @@ data class RecognizerConfig(
     val minTileAreaFraction: Double = 0.0015,
     /** Letter pixels must be darker than this fraction of the tile's average brightness. */
     val letterDarkness: Double = 0.62,
+    /** Distance from one slot's centre to the next, in tile widths (about 1.35 in the blue rack). */
+    val slotPitch: Float = 1.35f,
     /** Set when the camera looks at the rack from the far side, so the word reads right to left. */
     val flipOrder: Boolean = false,
     /** Force a mirroring decision instead of detecting it. Null means detect from the letters. */
